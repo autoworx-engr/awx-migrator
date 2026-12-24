@@ -9,6 +9,7 @@ export const ENTITY_KEYS = [
   "services",
   "labor",
   "materials",
+  "inventory",
   "invoices",
   "payments",
 ] as const satisfies readonly EntityKey[];

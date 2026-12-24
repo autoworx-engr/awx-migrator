@@ -91,7 +91,13 @@ the (test) `DATABASE_URL` in `.env`; `TEMPLATE_COMPANY=<id>` picks the company (
    `cannedLabor`.
 7. **Materials** – catalog: `name` (required), `vendor` (created if missing), `quantity`, `cost`, `sell`,
    `category`, `tags`. Catalog duplicates are matched by name.
-8. **Invoices & estimates** – one row per line item; rows with the same `legacyId` (invoice/RO number)
+8. **Inventory products** – what the platform's Inventory page and the estimate Materials/Parts picker list
+   (Materials above appear in neither). `name` (required), `type` (Product / Supply, default Product; only
+   products are offered on estimates), `vendor`, `category`, `notes` (description), `quantity` (stock on hand,
+   default 0), `cost`, `sell`, `unit`, `lot`, `lowInventoryAlert`, `tags`. Accepts the same file as Materials.
+   Stock above 0 also creates the opening Purchase record. Duplicate: same type + name. `update` never changes
+   stock.
+9. **Invoices & estimates** – one row per line item; rows with the same `legacyId` (invoice/RO number)
    form one invoice and header fields come from its first row. `type` (Invoice / Estimate / Quote …),
    client (`clientRef` or email/phone/name), vehicle (`vehicleRef` or `vin`), `status`, `column`, `date`,
    `dueDate`, money (`subtotal`, `discount`, `taxRate` or `taxAmount`, `grandTotal`, `deposit`, `paid`;
@@ -101,7 +107,7 @@ the (test) `DATABASE_URL` in `.env`; `TEMPLATE_COMPANY=<id>` picks the company (
    labor + its parts). An all-digit invoice number becomes the invoice id when free; otherwise a
    10-digit id is generated and the legacy number is noted in internal notes. Money like `$1,234.50` is
    parsed; totals over 999,999.99 are rejected.
-9. **Payments** – `invoiceRef` (required, legacy invoice number), `amount` (required, > 0), `date`,
+10. **Payments** – `invoiceRef` (required, legacy invoice number), `amount` (required, > 0), `date`,
    `type` (card/visa/check/cash/zelle…), `cardLast4` (only 4 digits kept), `checkNumber`, `tip`,
    `notes`, `legacyId`. Paying an estimate converts it to an invoice like the platform does.
 
@@ -138,10 +144,10 @@ Recipe for a repeatable migration of one shop:
 
 ```sh
 set -e
-for e in vendors clients vehicles leads services labor materials invoices payments; do
+for e in vendors clients vehicles leads services labor materials inventory invoices payments; do
   npm run migrate -- --entity $e --company 42 --file export/$e.csv --template "Acme $e" --dry-run
 done
-for e in vendors clients vehicles leads services labor materials invoices payments; do
+for e in vendors clients vehicles leads services labor materials inventory invoices payments; do
   npm run migrate -- --entity $e --company 42 --file export/$e.csv --template "Acme $e" --yes
 done
 ```

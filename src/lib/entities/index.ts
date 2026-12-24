@@ -6,6 +6,7 @@ import { leadsEntity } from "./leads";
 import { servicesEntity } from "./services";
 import { laborEntity } from "./labor";
 import { materialsEntity } from "./materials";
+import { inventoryEntity } from "./inventory";
 import { invoicesEntity } from "./invoices";
 import { paymentsEntity } from "./payments";
 
@@ -17,6 +18,7 @@ export const ENTITIES: Record<EntityKey, EntityDef> = {
   services: servicesEntity,
   labor: laborEntity,
   materials: materialsEntity,
+  inventory: inventoryEntity,
   invoices: invoicesEntity,
   payments: paymentsEntity,
 };
