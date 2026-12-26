@@ -21,7 +21,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
 ROOT = Path(__file__).resolve().parent.parent
-TSX = str(ROOT / "node_modules" / ".bin" / "tsx")
+TSX = str(ROOT / "node_modules" / ".bin" / ("tsx.cmd" if sys.platform == "win32" else "tsx"))
 OUT = ROOT / "public" / "templates"  # served at /templates/…, downloaded from the Bulk import page
 LAST_ROW = 5000  # dropdowns and formats cover this many data rows
 TABLE_ROWS = 300  # empty banded rows pre-drawn in each Excel Table; it grows on its own when typed/pasted past
@@ -47,6 +47,7 @@ SOFT_REQUIRED = {"clients": {"firstName"}}
 # Dropdowns. Warning style: other values are still allowed (the importer normalises e.g. "Zelle").
 CHOICES = {
     ("invoices", "type"): ["Invoice", "Estimate"],
+    ("inventory", "type"): ["Product", "Supply"],
     ("payments", "type"): ["Card", "Check", "Cash", "Other"],
     ("payments", "cardType"): ["Visa", "Mastercard", "Amex", "Discover"],
 }
@@ -55,6 +56,7 @@ LINKS = {
     ("vehicles", "clientRef"): ("clients", "legacyId"),
     ("leads", "clientRef"): ("clients", "legacyId"),
     ("materials", "vendor"): ("vendors", "companyName"),
+    ("inventory", "vendor"): ("vendors", "companyName"),
     ("invoices", "clientRef"): ("clients", "legacyId"),
     ("invoices", "vehicleRef"): ("vehicles", "legacyId"),
     ("invoices", "serviceRef"): ("services", "legacyId"),
@@ -98,6 +100,10 @@ EXAMPLES = {
     "materials": [
         dict(legacyId="P-1001", name="5W-30 Synthetic Oil 5qt", vendor="NAPA Auto Parts", category="Fluids", quantity=1, cost=18.5, sell=34.99, tags="oil"),
         dict(legacyId="P-1002", name="Ceramic Brake Pads (Front)", vendor="WorldPac", category="Brakes", quantity=1, cost=32, sell=69.95, discount=0),
+    ],
+    "inventory": [
+        dict(legacyId="P-1001", name="5W-30 Synthetic Oil 5qt", type="Product", vendor="NAPA Auto Parts", category="Fluids", quantity=24, cost=18.5, sell=34.99, unit="pc", lowInventoryAlert=6, tags="oil"),
+        dict(legacyId="SUP-1", name="Nitrile Gloves (box)", type="Supply", vendor="NAPA Auto Parts", category="Shop supplies", notes="Size L", quantity=10, cost=12, sell=0, unit="box"),
     ],
     # One row per line item; header columns are read from each invoice's first row.
     "invoices": [

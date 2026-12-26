@@ -37,7 +37,8 @@ const NAME_RULES: [RegExp, EntityKey | null][] = [
   [/vendor|supplier/i, "vendors"],
   [/labou?r/i, "labor"],
   [/service/i, "services"],
-  [/material|part|inventory/i, "materials"],
+  [/inventory|stock/i, "inventory"],
+  [/material|part/i, "materials"],
 ];
 
 const REF_TARGET: Record<string, EntityKey> = {

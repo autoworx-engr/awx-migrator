@@ -6,6 +6,7 @@ import * as leads from "./fields/leads";
 import * as services from "./fields/services";
 import * as labor from "./fields/labor";
 import * as materials from "./fields/materials";
+import * as inventory from "./fields/inventory";
 import * as invoices from "./fields/invoices";
 import * as payments from "./fields/payments";
 
@@ -20,6 +21,7 @@ const ORDER: [EntityKey, FieldModule][] = [
   ["services", services],
   ["labor", labor],
   ["materials", materials],
+  ["inventory", inventory],
   ["invoices", invoices],
   ["payments", payments],
 ];

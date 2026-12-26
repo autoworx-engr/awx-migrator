@@ -8,6 +8,7 @@ export type EntityKey =
   | "services"
   | "labor"
   | "materials"
+  | "inventory"
   | "invoices"
   | "payments";
 

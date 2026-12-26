@@ -5,7 +5,7 @@ const MAX = 99999999;
 export const materialsInfo = {
   key: "materials" as const,
   label: "Materials",
-  description: "Material / parts catalog (not linked to any invoice).",
+  description: "Material / parts catalog (not linked to any invoice). Not shown on the Inventory page or in the estimate picker; use Inventory products for that.",
   dependsOn: ["vendors"] as EntityKey[],
   legacyKey: "legacyId",
   matchHint: "Existing catalog material (no invoice) with the same name (case-insensitive), or a previously imported legacy id.",
