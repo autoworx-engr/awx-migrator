@@ -202,3 +202,36 @@ test("re-import after a lost id map matches invoices by their legacy tag, not du
     assert.equal(p.status, "created", "a prefix of another legacy number must not match");
   });
 });
+
+test("moving an existing invoice to Delivered dates it by the invoice, not today", async () => {
+  await inTx(async (mk) => {
+    const c = mk("update");
+    await c.tx.column.create({ data: { title: "Delivered", type: "shop", order: 99, companyId: 1 } });
+    const read = (id: string) => c.tx.invoice.findUniqueOrThrow({ where: { id }, include: { column: true } });
+    const num = `DLV-${Date.now()}`;
+    const [made] = await invoicesEntity.importBatch(c, rows({ legacyId: num, date: "2024-03-05", serviceName: "Tint", grandTotal: 100, paid: 40 }));
+    const id = String(made.id);
+    const before = await read(id);
+    assert.equal(before.deliveredAt, null);
+
+    c.log.length = 0;
+    const [moved] = await invoicesEntity.importBatch(c, rows({ legacyId: num, column: "Delivered" }));
+    assert.equal(moved.status, "updated");
+    const after = await read(id);
+    assert.equal(after.column?.title, "Delivered");
+    assert.deepEqual(after.deliveredAt, before.createdAt);
+    assert.deepEqual(after.firstDeliveredAt, before.createdAt);
+    for (const k of ["grandTotal", "totalPayment", "due", "tax"] as const) assert.equal(Number(after[k]), Number(before[k]), k);
+    const undo = c.log.find((e) => e.model === "Invoice" && e.op === "update") as { before: Record<string, unknown> };
+    assert.equal(undo.before.deliveredAt, null, "rollback must clear the date again");
+
+    const kept = new Date("2024-04-01T12:00:00Z");
+    await c.tx.invoice.update({ where: { id }, data: { deliveredAt: kept, firstDeliveredAt: kept } });
+    await invoicesEntity.importBatch(c, rows({ legacyId: num, column: "Delivered", date: "2024-03-06" }));
+    assert.deepEqual((await read(id)).deliveredAt, kept);
+
+    await c.tx.invoice.update({ where: { id }, data: { deliveredAt: null, firstDeliveredAt: null } });
+    await invoicesEntity.importBatch(c, rows({ legacyId: num, column: "Delivered", date: "2024-03-07" }));
+    assert.equal((await read(id)).deliveredAt?.toISOString().slice(0, 10), "2024-03-07");
+  });
+});

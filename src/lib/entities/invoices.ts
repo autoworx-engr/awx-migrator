@@ -93,15 +93,23 @@ async function headerPatch(ctx: ImportContext, head: IndexedRow, current: Record
   const patch: Prisma.InvoiceUncheckedUpdateInput = {};
   const p = await parties(ctx, head);
   if (p.touched) Object.assign(patch, { clientId: p.clientId, vehicleId: p.vehicleId });
+  let delivered = false;
   const status = cellStr(d, "status");
   if (status) patch.statusId = await findOrCreateStatus(ctx, status);
   if (cellStr(d, "type") || cellStr(d, "column")) {
     const place = await placeInvoice(ctx, typeOf(head), cellStr(d, "column"), index);
     if (!(current.type === "Invoice" && place.type === "Estimate")) Object.assign(patch, { type: place.type, isWorkOrder: place.isWorkOrder });
     if (cellStr(d, "column")) patch.columnId = place.columnId;
+    delivered = place.delivered;
   }
   const ymd = cellDate(d, "date", index);
   if (ymd) patch.createdAt = noonUtc(ymd);
+  if (delivered) {
+    // Revenue reports skip invoices without a delivery date; an existing date is never moved.
+    const deliveredAt = (current.deliveredAt ?? current.firstDeliveredAt ?? patch.createdAt ?? current.createdAt) as Date;
+    if (!current.deliveredAt) patch.deliveredAt = deliveredAt;
+    if (!current.firstDeliveredAt) patch.firstDeliveredAt = deliveredAt;
+  }
   const dueDate = cellDate(d, "dueDate", index);
   if (dueDate) patch.dueDate = dueDate;
   for (const k of ["internalNotes", "customerNotes", "terms", "policy"] as const) {
