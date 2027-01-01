@@ -5,6 +5,9 @@ import { linkTags } from "./labor";
 import { findOrCreateCategory, findOrCreateVendor } from "./lookups";
 import { cellNum, cellStr } from "./services";
 
+/** Written in the lot cell to empty it; a blank cell keeps the old value on update. */
+const CLEAR = "(clear)";
+
 const nameKey = (type: InventoryProductType, name: string) => `${type}\u0000${name.trim().toLowerCase()}`;
 
 function cellType({ data, index }: IndexedRow): InventoryProductType | null {
@@ -52,6 +55,8 @@ async function importInventory(ctx: ImportContext, rows: IndexedRow[]): Promise<
       continue;
     }
 
+    const lot = cellStr(data, "lot");
+    const clearLot = lot?.toLowerCase() === CLEAR;
     const fields = {
       name,
       type,
@@ -61,14 +66,14 @@ async function importInventory(ctx: ImportContext, rows: IndexedRow[]): Promise<
       price: cellNum(data, "cost", index),
       sellPrice: cellNum(data, "sell", index),
       unit: cellStr(data, "unit"),
-      lot: cellStr(data, "lot"),
+      lot: clearLot ? null : lot,
       lowInventoryAlert: cellNum(data, "lowInventoryAlert", index),
     };
     let saved: InventoryProduct;
     if (existing) {
       // Stock is left alone: changing it without a purchase/sale record would break the item's history.
       const before = existing as unknown as Record<string, unknown>;
-      const patch = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null)) as Prisma.InventoryProductUncheckedUpdateInput;
+      const patch = Object.fromEntries(Object.entries(fields).filter(([k, v]) => v !== null || (k === "lot" && clearLot))) as Prisma.InventoryProductUncheckedUpdateInput;
       ctx.journal.updated("InventoryProduct", existing.id, Object.fromEntries(Object.keys(patch).map((k) => [k, before[k]])));
       saved = await ctx.tx.inventoryProduct.update({ where: { id: existing.id }, data: patch });
     } else {

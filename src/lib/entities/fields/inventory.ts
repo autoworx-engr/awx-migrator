@@ -54,7 +54,7 @@ export const inventoryFields: FieldDef[] = [
     label: "Lot",
     type: "string",
     max: 50,
-    description: "Lot / SKU (max 50 characters).",
+    description: "Lot / SKU (max 50 characters). On update, write (clear) to empty it.",
     aliases: ["lot number", "lot #", "lot/sku"],
   },
   {
