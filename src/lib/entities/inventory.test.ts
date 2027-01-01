@@ -22,9 +22,17 @@ async function run(strategy: DuplicateStrategy, data: IndexedRow[], dryRun = fal
 }
 const mine = () => db.inventoryProduct.findMany({ where: { companyId: COMPANY, name: { startsWith: P } }, orderBy: { id: "asc" } });
 
+// Runs even when a test fails, so a failed run leaves nothing behind. Products go first: history and tag links cascade.
 after(async () => {
-  await db.$disconnect();
-  if (dir) await rm(dir, { recursive: true, force: true });
+  try {
+    await db.inventoryProduct.deleteMany({ where: { companyId: COMPANY, name: { startsWith: P } } });
+    await db.vendor.deleteMany({ where: { companyId: COMPANY, companyName: { startsWith: P } } });
+    await db.category.deleteMany({ where: { companyId: COMPANY, name: { startsWith: P } } });
+    await db.tag.deleteMany({ where: { companyId: COMPANY, name: { startsWith: P } } });
+  } finally {
+    await db.$disconnect();
+    if (dir) await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("inventory: validation", () => {
@@ -49,7 +57,7 @@ test("inventory: a materials export maps, and Discount is never read as stock", 
 
 test("inventory: create, history, dry run, skip, update and rollback", async () => {
   const data = rows(
-    { legacyId: `${P}-1`, name: `${P} Speaker`, vendor: `${P} Vendor`, category: `${P} Cat`, quantity: 10, cost: 40, sell: 89.99, notes: "6.5 inch", tags: "audio, oem" },
+    { legacyId: `${P}-1`, name: `${P} Speaker`, vendor: `${P} Vendor`, category: `${P} Cat`, quantity: 10, cost: 40, sell: 89.99, notes: "6.5 inch", tags: `${P} audio, ${P} oem` },
     { legacyId: `${P}-2`, name: `${P} Gloves`, type: "Supply" },
     { legacyId: `${P}-3`, name: `${P} SPEAKER`, sell: 1 },
   );
@@ -101,4 +109,66 @@ test("inventory: a name used by a supply does not block the product", async () =
   const r = await run("skip", rows({ name: `${P} Tape`, type: "Supply" }, { name: `${P} Tape` }, { name: `${P} Bad`, type: "Tire" }));
   assert.deepEqual(r.counts, { created: 2, updated: 0, skipped: 0, error: 1 });
   assert.ok((await rollbackRun(r.runId!)).ok);
+});
+
+const byName = (name: string) => db.inventoryProduct.findFirstOrThrow({ where: { companyId: COMPANY, name } });
+
+/** Creates an item with a lot and returns it as stored. */
+async function withLot(name: string) {
+  const r = await run("create", rows({ name, lot: "LOT-1", cost: 40, sell: 89.99, quantity: 10, notes: "6.5 inch" }));
+  assert.equal(r.counts.created, 1, JSON.stringify(r.results));
+  const item = await byName(name);
+  assert.equal(item.lot, "LOT-1");
+  return item;
+}
+
+test("inventory: update with (clear) empties the lot only, and rollback restores it", async () => {
+  const name = `${P} Clear`;
+  const before = await withLot(name);
+  const upd = await run("update", rows({ name, lot: "(clear)" }));
+  assert.equal(upd.counts.updated, 1, JSON.stringify(upd.results));
+  const { updatedAt: _a, ...cleared } = await byName(name);
+  const { updatedAt: _b, ...old } = before;
+  assert.deepEqual(JSON.parse(JSON.stringify(cleared)), JSON.parse(JSON.stringify({ ...old, lot: null })), "only the lot changes");
+
+  const back = await rollbackRun(upd.runId!);
+  assert.ok(back.ok, back.error);
+  assert.equal((await byName(name)).lot, "LOT-1");
+});
+
+test("inventory: (CLEAR) with spaces around it also empties the lot", async () => {
+  const name = `${P} Upper`;
+  await withLot(name);
+  const upd = await run("update", rows({ name, lot: "  (CLEAR)  " }));
+  assert.equal(upd.counts.updated, 1, JSON.stringify(upd.results));
+  assert.equal((await byName(name)).lot, null);
+});
+
+test("inventory: update with a blank lot keeps the old lot", async () => {
+  const name = `${P} Blank`;
+  await withLot(name);
+  for (const lot of [null, "", "  "]) {
+    const upd = await run("update", rows({ name, lot, sell: 99 }));
+    assert.equal(upd.counts.updated, 1, JSON.stringify(upd.results));
+    assert.equal((await byName(name)).lot, "LOT-1");
+  }
+});
+
+test("inventory: create with (clear) stores no lot", async () => {
+  const names = [`${P} New A`, `${P} New B`];
+  for (const [i, strategy] of (["create", "update"] as const).entries()) {
+    const r = await run(strategy, rows({ name: names[i], lot: "(clear)" }));
+    assert.equal(r.counts.created, 1, JSON.stringify(r.results));
+    assert.equal((await byName(names[i])).lot, null);
+  }
+});
+
+test("inventory: a dry run with (clear) saves nothing", async () => {
+  const name = `${P} Dry`;
+  const before = await withLot(name);
+  const count = (await mine()).length;
+  const dry = await run("update", rows({ name, lot: "(clear)" }, { name: `${P} Dry new`, lot: "(clear)" }), true);
+  assert.deepEqual(dry.counts, { created: 1, updated: 1, skipped: 0, error: 0 });
+  assert.deepEqual(await byName(name), before);
+  assert.equal((await mine()).length, count);
 });
